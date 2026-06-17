@@ -1,0 +1,8 @@
+[
+  {
+    "name": "Example Product",
+    "competitor_url": "https://example.com/product-page",
+    "your_price": null,
+    "price_threshold_pct": 0.10
+  }
+]
