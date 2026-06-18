@@ -18,12 +18,17 @@ const product = db.prepare(`
 `).get(PRODUCT.competitor_url) as { id: number };
 
 // Scrape the page
-const browser = await chromium.launch({ headless: true }); // headless: true = no visible browser window
+const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
 
+// Pretend to be a real browser so Jumia doesn't block us
+await page.setExtraHTTPHeaders({
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+});
+
 console.log('Visiting page...');
-await page.goto(PRODUCT.competitor_url, { waitUntil: 'domcontentloaded' });
-await page.waitForSelector('.-b.-fs24', { timeout: 15000 });
+await page.goto(PRODUCT.competitor_url, { waitUntil: 'networkidle' });
+await page.waitForSelector('.-b.-fs24', { timeout: 20000 });
 
 const priceText = await page.$eval('.-b.-fs24', el => el.textContent?.trim() ?? null);
 const stockText = await page.$eval('.-df.-i-ctr.-fs12.-pbm.-rd5', el => el.textContent?.trim() ?? null);
