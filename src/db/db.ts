@@ -1,2 +1,13 @@
-// Opens (or creates) the SQLite database and exports a shared connection.
-// Every other module imports from here — there is only one db instance.
+import { DatabaseSync } from 'node:sqlite';
+import { config } from 'dotenv';
+import path from 'node:path';
+
+config();
+
+const dbPath = process.env.DB_PATH;
+
+if (!dbPath) {
+  throw new Error('DB_PATH is not set in your .env file');
+}
+
+export const db = new DatabaseSync(path.resolve(dbPath));
