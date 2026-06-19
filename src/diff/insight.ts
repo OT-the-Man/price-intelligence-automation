@@ -5,7 +5,7 @@ import 'dotenv/config';
 const client = new Anthropic();
 
 export async function generateInsight(diff: PriceDiff, productName: string): Promise<string> {
-  const prompt = `You are a pricing analyst assistant. Given a price change on a competitor product, write one clear, terse sentence summarising what happened and why it might matter. No fluff, no greetings.
+  const prompt = `You are a pricing analyst assistant. Given a price change on a competitor product, write one clear, terse sentence summarising what happened and why it might matter. No fluff, no greetings. Always write prices as "GHS 940" format -- never use currency symbols like GH¢ or the cedi sign.
 
 Product: ${productName}
 Previous price: GH₵ ${diff.previous.price}

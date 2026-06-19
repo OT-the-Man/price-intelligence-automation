@@ -1,6 +1,8 @@
 import http from 'node:http';
 import 'dotenv/config';
 import { getPendingItems, draftDigest, markItemsAsSent } from '../digest/draft.js';
+import { sendDigestEmail } from '../email/send.js';
+import { db } from '../db/db.js';
 
 let currentDraft = '';
 let pendingIds: number[] = [];
@@ -28,17 +30,35 @@ const server = http.createServer(async (req, res) => {
       const params = new URLSearchParams(body);
       const finalText = params.get('digest') ?? currentDraft;
 
-      // Mark items as sent so they don't appear in the next digest
-      if (pendingIds.length > 0) markItemsAsSent(pendingIds);
+      const weekSent = new Date().toISOString().slice(0, 10);
 
-      console.log('\n--- APPROVED DIGEST ---\n');
-      console.log(finalText);
-      console.log('\nDigest approved. Email send step comes next.');
+      // Fetch all active recipients
+      const recipients = db.prepare(`SELECT id, name, email FROM recipients WHERE active = 1`).all() as { id: number; name: string; email: string }[];
+
+      // Send to each recipient and log to send_log
+      for (const recipient of recipients) {
+        try {
+          const messageId = await sendDigestEmail(recipient, finalText, weekSent);
+          db.prepare(`
+            INSERT OR IGNORE INTO send_log (recipient_id, week_sent, status, email_message_id)
+            VALUES (?, ?, 'sent', ?)
+          `).run(recipient.id, weekSent, messageId);
+        } catch (err) {
+          console.error(`Failed to send to ${recipient.email}:`, err);
+          db.prepare(`
+            INSERT OR IGNORE INTO send_log (recipient_id, week_sent, status)
+            VALUES (?, ?, 'failed')
+          `).run(recipient.id, weekSent);
+        }
+      }
+
+      // Mark digest items as sent
+      if (pendingIds.length > 0) markItemsAsSent(pendingIds);
 
       res.writeHead(200, { 'Content-Type': 'text/html' });
       res.end(`<html><body style="font-family:sans-serif;max-width:700px;margin:60px auto;padding:0 20px">
-        <h2>Digest approved.</h2>
-        <p>The digest has been marked as sent. The email step will send it to your recipient list.</p>
+        <h2>Digest sent.</h2>
+        <p>Emailed to ${recipients.length} recipient(s). Check your inbox.</p>
         <pre style="background:#f4f4f4;padding:16px;border-radius:6px;white-space:pre-wrap">${finalText}</pre>
       </body></html>`);
     });

@@ -2,6 +2,16 @@ import Anthropic from '@anthropic-ai/sdk';
 import { db } from '../db/db.js';
 import 'dotenv/config';
 
+function sanitiseText(text: string): string {
+  return text
+    .replace(/[‘’]/g, "'")   // curly single quotes → straight
+    .replace(/[“”]/g, '"')   // curly double quotes → straight
+    .replace(/–/g, '-')           // en dash → hyphen
+    .replace(/—/g, '--')          // em dash → double hyphen
+    .replace(/₵/g, 'GH¢')   // Ghana cedi ₵ → GH¢
+    .normalize('NFC');
+}
+
 type QueueRow = {
   id: number;
   product_id: number;
@@ -34,6 +44,8 @@ export async function draftDigest(items: (QueueRow & { product_name: string })[]
 
   const prompt = `You are a pricing analyst writing a weekly internal digest for a retail team. Based on the price changes listed below, write a concise, professional email body (no subject line, no greeting). Summarise the key trends, highlight anything requiring immediate attention, and end with a brief recommendation. Keep it under 200 words.
 
+Important: Always write prices as "GHS 940" format — never use currency symbols like ₵ or GH¢.
+
 Price changes this week:
 ${bulletPoints}`;
 
@@ -46,7 +58,7 @@ ${bulletPoints}`;
   const block = message.content[0];
   if (block.type !== 'text') throw new Error('Unexpected response type from Claude');
 
-  return block.text.trim();
+  return sanitiseText(block.text.trim());
 }
 
 export function markItemsAsSent(ids: number[]): void {
