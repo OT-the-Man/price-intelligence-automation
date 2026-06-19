@@ -4,6 +4,13 @@ import { getPendingItems, draftDigest, markItemsAsSent } from '../digest/draft.j
 import { sendDigestEmail } from '../email/send.js';
 import { db } from '../db/db.js';
 
+type SendGridEvent = {
+  event: string;
+  email: string;
+  timestamp: number;
+  sg_message_id: string;
+};
+
 let currentDraft = '';
 let pendingIds: number[] = [];
 
@@ -40,13 +47,13 @@ const server = http.createServer(async (req, res) => {
         try {
           const messageId = await sendDigestEmail(recipient, finalText, weekSent);
           db.prepare(`
-            INSERT OR IGNORE INTO send_log (recipient_id, week_sent, status, email_message_id)
+            INSERT OR REPLACE INTO send_log (recipient_id, week_sent, status, email_message_id)
             VALUES (?, ?, 'sent', ?)
           `).run(recipient.id, weekSent, messageId);
         } catch (err) {
           console.error(`Failed to send to ${recipient.email}:`, err);
           db.prepare(`
-            INSERT OR IGNORE INTO send_log (recipient_id, week_sent, status)
+            INSERT OR REPLACE INTO send_log (recipient_id, week_sent, status)
             VALUES (?, ?, 'failed')
           `).run(recipient.id, weekSent);
         }
@@ -61,6 +68,45 @@ const server = http.createServer(async (req, res) => {
         <p>Emailed to ${recipients.length} recipient(s). Check your inbox.</p>
         <pre style="background:#f4f4f4;padding:16px;border-radius:6px;white-space:pre-wrap">${finalText}</pre>
       </body></html>`);
+    });
+    return;
+  }
+
+  // Webhook receiver for SendGrid open/click events
+  if (req.method === 'POST' && req.url === '/webhook/email') {
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', () => {
+      try {
+        const events: SendGridEvent[] = JSON.parse(body);
+        for (const event of events) {
+          const messageId = event.sg_message_id?.split('.')[0];
+          if (!messageId) continue;
+
+          const logRow = db.prepare(`
+            SELECT id FROM send_log WHERE email_message_id = ?
+          `).get(messageId) as { id: number } | undefined;
+
+          if (!logRow) continue;
+
+          const timestamp = new Date(event.timestamp * 1000).toISOString();
+
+          if (event.event === 'open') {
+            db.prepare(`INSERT INTO engagement_log (send_log_id, opened_at) VALUES (?, ?)`).run(logRow.id, timestamp);
+            console.log(`Open recorded for message ${messageId}`);
+          }
+          if (event.event === 'click') {
+            db.prepare(`INSERT INTO engagement_log (send_log_id, clicked_at) VALUES (?, ?)`).run(logRow.id, timestamp);
+            console.log(`Click recorded for message ${messageId}`);
+          }
+        }
+        res.writeHead(200);
+        res.end('ok');
+      } catch (err) {
+        console.error('Webhook parse error:', err);
+        res.writeHead(400);
+        res.end('bad request');
+      }
     });
     return;
   }

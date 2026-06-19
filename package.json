@@ -6,7 +6,8 @@
   "scripts": {
     "scrape": "tsx src/scraper/scrape.ts",
     "db:init": "tsx src/db/init.ts",
-    "dev": "tsx watch src/dashboard/index.ts"
+    "dev": "tsx watch src/dashboard/index.ts",
+    "webhook": "tsx src/webhook/receiver.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
