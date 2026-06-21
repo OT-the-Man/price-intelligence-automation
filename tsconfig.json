@@ -10,6 +10,11 @@
     "rootDir": ".",
     "resolveJsonModule": true
   },
-  "include": ["src/**/*", "trigger/**/*", "mcp/**/*"],
+  "include": [
+    "src/**/*",
+    "trigger/**/*",
+    "mcp/**/*",
+    "trigger.config.ts"
+  ],
   "exclude": ["node_modules", "dist"]
 }
