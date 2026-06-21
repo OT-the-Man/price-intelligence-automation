@@ -3,6 +3,7 @@ import 'dotenv/config';
 import { getPendingItems, draftDigest, markItemsAsSent } from '../digest/draft.js';
 import { sendDigestEmail } from '../email/send.js';
 import { db } from '../db/db.js';
+import { runScrape } from '../scraper/scrape.js';
 
 type SendGridEvent = {
   event: string;
@@ -69,6 +70,20 @@ const server = http.createServer(async (req, res) => {
         <pre style="background:#f4f4f4;padding:16px;border-radius:6px;white-space:pre-wrap">${finalText}</pre>
       </body></html>`);
     });
+    return;
+  }
+
+  // Cron-triggered scrape endpoint
+  if (req.method === 'POST' && req.url === '/scrape') {
+    const authHeader = req.headers['x-scrape-secret'];
+    if (authHeader !== process.env.SCRAPE_SECRET) {
+      res.writeHead(401);
+      res.end('unauthorized');
+      return;
+    }
+    res.writeHead(202);
+    res.end('scrape started');
+    runScrape().catch(err => console.error('Scrape error:', err));
     return;
   }
 
