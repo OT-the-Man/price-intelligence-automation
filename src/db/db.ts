@@ -1,13 +1,15 @@
 import { DatabaseSync } from 'node:sqlite';
 import { config } from 'dotenv';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-config();
+const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-const dbPath = process.env.DB_PATH;
+// Load .env from project root regardless of working directory
+config({ path: path.join(projectRoot, '.env') });
 
-if (!dbPath) {
-  throw new Error('DB_PATH is not set in your .env file');
-}
+const dbPath = process.env.DB_PATH
+  ? path.resolve(projectRoot, process.env.DB_PATH)
+  : path.join(projectRoot, 'data', 'price_intel.db');
 
-export const db = new DatabaseSync(path.resolve(dbPath));
+export const db = new DatabaseSync(dbPath);

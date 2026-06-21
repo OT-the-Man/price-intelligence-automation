@@ -7,10 +7,12 @@
     "scrape": "tsx src/scraper/scrape.ts",
     "db:init": "tsx src/db/init.ts",
     "dev": "tsx watch src/dashboard/index.ts",
-    "webhook": "tsx src/webhook/receiver.ts"
+    "webhook": "tsx src/webhook/receiver.ts",
+    "mcp": "tsx mcp/server.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
+    "@modelcontextprotocol/sdk": "^1.29.0",
     "@trigger.dev/sdk": "^3.0.0",
     "dotenv": "^16.4.5",
     "playwright": "^1.45.0",
